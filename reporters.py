@@ -8,6 +8,7 @@ import base64
 import html
 import json
 from datetime import datetime, timezone
+import sys
 from pathlib import Path
 
 from analyzer import Finding, sort_findings_chronologically
@@ -20,7 +21,7 @@ SEVERITY_COLOR = {
     "LOW": "#1d4ed8",
 }
 
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+ASSETS_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets"
 
 
 def _escape_md(value: object) -> str:

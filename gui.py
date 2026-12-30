@@ -24,7 +24,7 @@ from analyzer import Finding, RuleLoadError, SecurityEventAnalyzer
 from loaders import LogLoadError, load_events, load_live_windows_events
 from reporters import to_html, to_json, to_markdown
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS_DIR = BASE_DIR / "assets"
 
 # Color palette (clean dark security-console theme)
@@ -496,9 +496,9 @@ class PyEvtxSentinelGUI(tk.Tk):
     def _relaunch_as_admin(self) -> None:
         if platform.system() != "Windows":
             return
-        script = str(Path(__file__).resolve())
+        params = "" if getattr(sys, "frozen", False) else f'"{Path(__file__).resolve()}"'
         rc = ctypes.windll.shell32.ShellExecuteW(  # type: ignore[attr-defined]
-            None, "runas", sys.executable, f'"{script}"', None, 1
+            None, "runas", sys.executable, params, None, 1
         )
         if rc > 32:
             self.destroy()
