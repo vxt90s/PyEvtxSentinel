@@ -1,0 +1,17 @@
+# PyEvtxSentinel Local Allowlist
+# Add known-good accounts, IT jump-box IPs, approved services, or trusted hosts
+# to suppress benign environment-specific alerts. Wildcards (* and ?) are supported.
+
+users:
+  # - "svc_monitoring"
+  # - "it_automation_*"
+
+ips:
+  # - "10.0.0.5"
+  # - "192.168.10.*"
+
+services:
+  # - "WindowsUpdateHelper"
+
+computers:
+  # - "SCANNER01.corp.local"

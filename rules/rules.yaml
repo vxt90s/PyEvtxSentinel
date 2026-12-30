@@ -1,0 +1,189 @@
+rules:
+  - name: "Brute Force / Repeated Failed Logons"
+    channel: "Security"
+    event_id: 4625
+    severity: HIGH
+    description: "Repeated failed logon burst from the same source IP (possible brute force or password spray)."
+    exclude_fields:
+      EventData.TargetUserName: ["*$", "ANONYMOUS LOGON"]
+    threshold:
+      count: 5
+      window_seconds: 300
+      group_by: "EventData.IpAddress"
+    mitre_attack: ["T1110 - Brute Force"]
+
+  - name: "Failed Logon Attempt (Single)"
+    channel: "Security"
+    event_id: 4625
+    severity: LOW
+    description: "Single failed logon attempt (use --min-severity MEDIUM in production to suppress occasional user typos)."
+    exclude_fields:
+      EventData.TargetUserName: ["*$", "ANONYMOUS LOGON"]
+    mitre_attack: ["T1110 - Brute Force"]
+
+  - name: "Successful Interactive Logon (Type 2)"
+    channel: "Security"
+    event_id: 4624
+    severity: LOW
+    description: "Successful interactive console logon."
+    match_fields:
+      EventData.LogonType: "2"
+    exclude_fields:
+      EventData.TargetUserName: ["SYSTEM", "DWM-*", "UMFD-*", "*$"]
+    mitre_attack: ["T1078 - Valid Accounts"]
+
+  - name: "Successful Network Logon (Type 3) - Lateral Movement Indicator"
+    channel: "Security"
+    event_id: 4624
+    severity: MEDIUM
+    description: "Successful non-machine network logon, common in lateral movement via SMB/WMI."
+    match_fields:
+      EventData.LogonType: "3"
+    exclude_fields:
+      EventData.TargetUserName: ["*$", "ANONYMOUS LOGON", "SYSTEM"]
+      EventData.IpAddress: ["127.0.0.1", "::1", "-"]
+    mitre_attack: ["T1021 - Remote Services"]
+
+  - name: "Explicit Credential Logon (RunAs)"
+    channel: "Security"
+    event_id: 4648
+    severity: HIGH
+    description: "A logon was attempted using explicit credentials - common in lateral movement tooling."
+    exclude_fields:
+      EventData.SubjectUserName: ["SYSTEM", "*$"]
+    mitre_attack: ["T1078 - Valid Accounts", "T1021 - Remote Services"]
+
+  - name: "New User Account Created"
+    channel: "Security"
+    event_id: 4720
+    severity: HIGH
+    description: "A new user account was created - verify against change control."
+    mitre_attack: ["T1136 - Create Account"]
+
+  - name: "User Added to Privileged Group"
+    channel: "Security"
+    event_id: [4728, 4732, 4756]
+    severity: CRITICAL
+    description: "A member was added to a high-privilege security group (potential privilege escalation)."
+    match_fields:
+      EventData.GroupName:
+        - "*Admins*"
+        - "Administrators"
+        - "Backup Operators"
+        - "Remote Desktop Users"
+        - "Account Operators"
+        - "Server Operators"
+    mitre_attack: ["T1098 - Account Manipulation"]
+
+  - name: "Kerberoasting Indicator (RC4 Weak Encryption Ticket)"
+    channel: "Security"
+    event_id: 4769
+    severity: CRITICAL
+    description: "Kerberos service ticket requested with weak RC4 encryption (0x17) - strong Kerberoasting indicator."
+    match_fields:
+      EventData.TicketEncryptionType: ["0x17", "23"]
+    exclude_fields:
+      EventData.ServiceName: ["*$", "krbtgt"]
+      EventData.TargetUserName: ["*$"]
+    mitre_attack: ["T1558.003 - Kerberoasting"]
+
+  - name: "Kerberos Service Ticket Request (Non-Machine SPN)"
+    channel: "Security"
+    event_id: 4769
+    severity: HIGH
+    description: "A Kerberos service ticket was requested for a non-machine SPN - repeated requests may indicate Kerberoasting."
+    exclude_fields:
+      EventData.ServiceName: ["*$", "krbtgt"]
+      EventData.TargetUserName: ["*$"]
+    mitre_attack: ["T1558.003 - Kerberoasting"]
+
+  - name: "Suspicious New Service Installed (Untrusted Path or LOLBin)"
+    channel: "System"
+    event_id: 7045
+    severity: HIGH
+    description: "A new Windows service was installed from a temporary/user-writable path or script launcher."
+    match_fields:
+      EventData.ImagePath:
+        - "*\\Temp\\*"
+        - "*\\AppData\\*"
+        - "*\\Users\\Public\\*"
+        - "*\\ProgramData\\*"
+        - "*powershell*"
+        - "*cmd.exe*"
+        - "*mshta*"
+        - "*rundll32*"
+    mitre_attack: ["T1543.003 - Windows Service"]
+
+  - name: "Scheduled Task Created (Non-System)"
+    channel: "Security"
+    event_id: 4698
+    severity: MEDIUM
+    description: "A scheduled task was created by a non-system account - common persistence technique."
+    exclude_fields:
+      EventData.SubjectUserName: ["SYSTEM", "LOCAL SERVICE", "NETWORK SERVICE"]
+    mitre_attack: ["T1053.005 - Scheduled Task"]
+
+  - name: "Audit Log Cleared"
+    channel: "Security"
+    event_id: 1102
+    severity: CRITICAL
+    description: "The security audit log was cleared - strong anti-forensic indicator."
+    mitre_attack: ["T1070.001 - Clear Windows Event Logs"]
+
+  # --- Windows Defender (Microsoft-Windows-Windows Defender/Operational) ---
+  - name: "Windows Defender Malware Detected"
+    channel: "Microsoft-Windows-Windows Defender/Operational"
+    event_id: 1116
+    severity: CRITICAL
+    description: "Windows Defender detected malware or potentially unwanted software on the system."
+    mitre_attack: ["T1204 - User Execution"]
+
+  - name: "Windows Defender Malware Remediation Action Taken"
+    channel: "Microsoft-Windows-Windows Defender/Operational"
+    event_id: 1117
+    severity: HIGH
+    description: "Windows Defender took action (quarantine/remove/block) against a detected threat - verify full cleanup."
+    mitre_attack: ["T1204 - User Execution"]
+
+  - name: "Windows Defender Real-Time Protection Disabled"
+    channel: "Microsoft-Windows-Windows Defender/Operational"
+    event_id: 5001
+    severity: CRITICAL
+    description: "Windows Defender Real-Time Protection was disabled - common defense evasion technique."
+    mitre_attack: ["T1562.001 - Impair Defenses: Disable or Modify Tools"]
+
+  # --- PowerShell Script Block Logging (Microsoft-Windows-PowerShell/Operational) ---
+  - name: "PowerShell Defense Evasion / AMSI or Defender Tampering"
+    channel: "Microsoft-Windows-PowerShell/Operational"
+    event_id: 4104
+    severity: CRITICAL
+    description: "PowerShell script block attempted AMSI bypass, Defender tampering, or credential dumping."
+    match_fields:
+      EventData.ScriptBlockText:
+        - "*amsiutils*"
+        - "*amsiinitfailed*"
+        - "*set-mppreference*"
+        - "*add-mppreference*"
+        - "*disablerealtimemonitoring*"
+        - "*invoke-mimikatz*"
+        - "*sekurlsa*"
+        - "*comsvcs.dll*"
+    mitre_attack: ["T1562.001 - Impair Defenses: Disable or Modify Tools", "T1059.001 - PowerShell"]
+
+  - name: "Suspicious PowerShell Script Block (Encoded / Download Cradle)"
+    channel: "Microsoft-Windows-PowerShell/Operational"
+    event_id: 4104
+    severity: HIGH
+    description: "PowerShell script block used encoded commands, dynamic execution, or remote download cradles."
+    match_fields:
+      EventData.ScriptBlockText:
+        - "*frombase64string*"
+        - "*-encodedcommand*"
+        - "*invoke-expression*"
+        - "*iex(*"
+        - "*iex (*"
+        - "*downloadstring*"
+        - "*downloadfile*"
+        - "*net.webclient*"
+        - "*start-bitstransfer*"
+    mitre_attack: ["T1059.001 - PowerShell"]
