@@ -101,4 +101,4 @@ python -m pytest tests/ -v
 
 ## Author
 
-Created by **vxt90s** (GitHub: https://github.com/vxt90s)
+Created by **vxt90s** 
